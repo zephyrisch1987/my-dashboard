@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>香港即時交通與緩跑徑看板</title>
+  <title>香港即時交通、天氣與緩跑徑看板</title>
   <style>
     :root {
       --bg: #f3f5f9;
@@ -17,6 +17,8 @@
       --ctb-text: #1e293b;
       --green: #15803d;
       --green-light: #dcfce7;
+      --amber: #b45309;
+      --amber-light: #fef3c7;
       --star: #f59e0b;
       --text: #1e293b;
       --sub: #64748b;
@@ -33,9 +35,9 @@
     body {
       background: var(--bg);
       color: var(--text);
-      max-width: 600px;
+      max-width: 640px;
       margin: 0 auto;
-      padding-bottom: 52px;
+      padding-bottom: 56px;
     }
 
     .top-bar {
@@ -55,7 +57,7 @@
     }
 
     h1 {
-      font-size: 1.18rem;
+      font-size: 1.15rem;
       font-weight: 700;
     }
 
@@ -71,13 +73,9 @@
       border: none;
       border-radius: 20px;
       padding: 7px 14px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
-    }
-
-    .refresh-btn:active {
-      opacity: 0.8;
     }
 
     .weather-strip {
@@ -118,16 +116,16 @@
 
     .tabs {
       display: flex;
-      gap: 8px;
+      gap: 4px;
     }
 
     .tab-btn {
       flex: 1;
-      padding: 10px 0;
+      padding: 10px 4px;
       background: none;
       border: none;
       border-bottom: 3px solid transparent;
-      font-size: 0.96rem;
+      font-size: 0.9rem;
       font-weight: 600;
       color: var(--sub);
       cursor: pointer;
@@ -171,7 +169,6 @@
       width: 18px;
       height: 18px;
       accent-color: var(--primary);
-      cursor: pointer;
     }
 
     .countdown-pill {
@@ -234,10 +231,6 @@
       background: #fff;
       color: var(--text);
       outline: none;
-    }
-
-    input[type="text"]:focus, select:focus {
-      border-color: var(--primary);
     }
 
     .btn-search {
@@ -304,7 +297,6 @@
       padding: 1px 5px;
       border-radius: 4px;
       margin-right: 4px;
-      vertical-align: middle;
     }
 
     .co-label.KMB {
@@ -403,6 +395,13 @@
       font-weight: 700;
     }
 
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
     .district-pill {
       display: inline-block;
       font-size: 0.75rem;
@@ -411,7 +410,29 @@
       font-weight: 600;
       padding: 2px 8px;
       border-radius: 6px;
-      margin-bottom: 5px;
+    }
+
+    .status-pill {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .status-pill.open {
+      background: var(--green-light);
+      color: var(--green);
+    }
+
+    .status-pill.caution {
+      background: var(--amber-light);
+      color: var(--amber);
+    }
+
+    .status-pill.closed {
+      background: #fee2e2;
+      color: #b91c1c;
     }
 
     .stadium-detail {
@@ -445,6 +466,38 @@
     .link-btn.map-btn {
       background: #f1f5f9;
       color: #334155;
+    }
+
+    /* 7天天氣預報卡片 */
+    .forecast-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .forecast-date {
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+
+    .forecast-temp {
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--primary);
+    }
+
+    .forecast-desc {
+      font-size: 0.88rem;
+      color: #334155;
+      line-height: 1.5;
+      margin-top: 4px;
+    }
+
+    .forecast-meta {
+      font-size: 0.78rem;
+      color: var(--sub);
+      margin-top: 6px;
     }
 
     .empty-hint {
@@ -484,10 +537,12 @@
 
     <div class="tabs">
       <button type="button" class="tab-btn active" id="tabBtnBus" data-tab="bus">🚌 巴士到站</button>
-      <button type="button" class="tab-btn" id="tabBtnRun" data-tab="run">🏃 緩跑徑開放</button>
+      <button type="button" class="tab-btn" id="tabBtnRun" data-tab="run">🏃 緩跑徑</button>
+      <button type="button" class="tab-btn" id="tabBtnForecast" data-tab="forecast">📅 7天天氣</button>
     </div>
   </div>
 
+  <!-- 分頁一：巴士到站 -->
   <div class="tab-panel active" id="panelBus">
     <div class="auto-refresh-bar">
       <label class="toggle-wrap">
@@ -526,6 +581,7 @@
     </div>
   </div>
 
+  <!-- 分頁二：緩跑徑 -->
   <div class="tab-panel" id="panelRun">
     <div class="card" style="padding:11px 14px; margin-bottom:12px;">
       <div style="font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
@@ -539,7 +595,7 @@
     </div>
 
     <div class="section-header">
-      <span>⭐ 我的最愛緩跑徑（置頂）</span>
+      <span>⭐ 我的最愛緩跑徑（置頂，含當前時段狀態）</span>
       <span class="badge-count" id="favRunCount">0 個</span>
     </div>
     <div id="favRunList"></div>
@@ -560,11 +616,22 @@
     <div id="stadiumSearchResult"></div>
   </div>
 
+  <!-- 分頁三：7天天氣預報 -->
+  <div class="tab-panel" id="panelForecast">
+    <div class="section-header">
+      <span>📅 香港天文台未來 7 天天氣預報</span>
+      <span class="badge-count" id="forecastSourceBadge">HKO Open Data</span>
+    </div>
+    <div id="forecastList">
+      <div class="empty-hint">正在向香港天文台抓取未來 7 天天氣預報...</div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const STORAGE_KEYS = {
-        BUS: "hk_my_fav_buses_v2",
-        RUN: "hk_my_fav_stadiums_v2"
+        BUS: "hk_my_fav_buses_v3",
+        RUN: "hk_my_fav_stadiums_v3"
       };
 
       function safeReadStorage(key, fallback) {
@@ -608,30 +675,46 @@
       let allKmbStopsMap = null;
       let searchedRouteGroups = [];
       let searchStopCandidateMap = {};
+      let forecastLoaded = false;
 
       const LCSD_SCHEDULE_URL = "https://www.lcsd.gov.hk/tc/facilities/facilitieslist/facilities.php?ftid=38";
 
+      // openStart / openEnd 用「分鐘」表示（如 06:30 = 390, 22:30 = 1350）；maintDay: 0=日..6=六
       const STADIUM_DATA = [
-        { id: "fl_sports", district: "北區", name: "粉嶺運動場（含緩跑徑）", address: "新界粉嶺新運路55號", hours: "每日 07:00 - 23:00", note: "田徑跑道及緩跑徑，大型賽事或包場期間請查閱當月開放時間表", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "nd_sports", district: "北區", name: "北區運動場", address: "新界上水天平路26號", hours: "每日 06:30 - 22:30", note: "逢星期四 08:00 - 13:00 例行保養（部分跑道可能暫停）", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "tp_sports", district: "大埔區", name: "大埔運動場", address: "新界大埔頭路21號", hours: "每日 06:30 - 22:30", note: "逢星期三 08:00 - 13:00 草地及跑道保養（部分跑道可能暫停）", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "kowloon_bay", district: "觀塘區", name: "九龍灣運動場", address: "九龍九龍灣啟樂街1號", hours: "每日 06:30 - 22:30", note: "逢星期四 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "st_sports", district: "沙田區", name: "沙田運動場", address: "新界沙田源禾路18號", hours: "每日 06:30 - 22:30", note: "逢星期二 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "mos_sports", district: "沙田區", name: "馬鞍山運動場", address: "新界馬鞍山恆康街1號", hours: "每日 06:30 - 22:30", note: "逢星期一 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "tko_sports", district: "西貢區", name: "將軍澳運動場", address: "新界將軍澳寶康路109號", hours: "每日 06:30 - 22:30", note: "逢星期一 08:00 - 13:00 例行保養；大型賽事期間暫停開放", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "sk_tang", district: "西貢區", name: "西貢鄧肇堅運動場", address: "新界西貢福民路41號", hours: "每日 06:30 - 22:30", note: "逢星期二 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "tw_shingmun", district: "荃灣區", name: "城門谷運動場", address: "新界荃灣城門道21號", hours: "每日 06:30 - 22:30", note: "逢星期三 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "kw_sports", district: "葵青區", name: "葵涌運動場", address: "新界葵涌興盛路93號", hours: "每日 06:30 - 22:30", note: "逢星期四 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "ty_sports", district: "葵青區", name: "青衣運動場", address: "新界青衣青敬路51號", hours: "每日 06:30 - 22:30", note: "逢星期五 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "tm_sports", district: "屯門區", name: "屯門鄧肇堅運動場", address: "新界屯門青松觀路", hours: "每日 06:30 - 22:30", note: "逢星期一 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "yl_sports", district: "元朗區", name: "元朗大球場", address: "新界元朗體育路6號", hours: "每日 06:30 - 22:30", note: "逢星期三 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "tsw_sports", district: "元朗區", name: "天水圍運動場", address: "新界天水圍天瑞路2號", hours: "每日 06:30 - 22:30", note: "逢星期四 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "wc_sports", district: "灣仔區", name: "灣仔運動場", address: "香港灣仔杜老誌道20號", hours: "每日 06:30 - 22:30", note: "逢星期一 08:00 - 13:00 例行保養；學校陸運會期間請查閱開放時間表", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "siu_sai_wan", district: "東區", name: "小西灣運動場", address: "香港小西灣富康街8號", hours: "每日 06:30 - 22:30", note: "逢星期二 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "aberdeen_sports", district: "南區", name: "香港仔運動場", address: "香港黃竹坑道108號", hours: "每日 06:30 - 22:30", note: "逢星期三 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "sham_shui_po", district: "深水埗區", name: "深水埗運動場", address: "九龍長沙灣興華街3號", hours: "每日 06:30 - 22:30", note: "逢星期五 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
-        { id: "hammer_hill", district: "黃大仙區", name: "斧山道運動場", address: "九龍鑽石山斧山道158號", hours: "每日 06:30 - 22:30", note: "逢星期一 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL }
+        { id: "fl_sports", district: "北區", name: "粉嶺運動場（含緩跑徑）", address: "新界粉嶺新運路55號", hours: "每日 07:00 - 23:00", openMin: 420, closeMin: 1380, maintDay: null, maintStart: 0, maintEnd: 0, note: "大型賽事或包場期間請查閱當月開放時間表", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "nd_sports", district: "北區", name: "北區運動場", address: "新界上水天平路26號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 4, maintStart: 480, maintEnd: 780, note: "逢星期四 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "tp_sports", district: "大埔區", name: "大埔運動場", address: "新界大埔頭路21號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 3, maintStart: 480, maintEnd: 780, note: "逢星期三 08:00 - 13:00 草地及跑道保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "kowloon_bay", district: "觀塘區", name: "九龍灣運動場", address: "九龍九龍灣啟樂街1號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 4, maintStart: 480, maintEnd: 780, note: "逢星期四 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "st_sports", district: "沙田區", name: "沙田運動場", address: "新界沙田源禾路18號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 2, maintStart: 480, maintEnd: 780, note: "逢星期二 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "mos_sports", district: "沙田區", name: "馬鞍山運動場", address: "新界馬鞍山恆康街1號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 1, maintStart: 480, maintEnd: 780, note: "逢星期一 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "tko_sports", district: "西貢區", name: "將軍澳運動場", address: "新界將軍澳寶康路109號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 1, maintStart: 480, maintEnd: 780, note: "逢星期一 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "sk_tang", district: "西貢區", name: "西貢鄧肇堅運動場", address: "新界西貢福民路41號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 2, maintStart: 480, maintEnd: 780, note: "逢星期二 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "tw_shingmun", district: "荃灣區", name: "城門谷運動場", address: "新界荃灣城門道21號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 3, maintStart: 480, maintEnd: 780, note: "逢星期三 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "kw_sports", district: "葵青區", name: "葵涌運動場", address: "新界葵涌興盛路93號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 4, maintStart: 480, maintEnd: 780, note: "逢星期四 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "ty_sports", district: "葵青區", name: "青衣運動場", address: "新界青衣青敬路51號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 5, maintStart: 480, maintEnd: 780, note: "逢星期五 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "tm_sports", district: "屯門區", name: "屯門鄧肇堅運動場", address: "新界屯門青松觀路", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 1, maintStart: 480, maintEnd: 780, note: "逢星期一 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "yl_sports", district: "元朗區", name: "元朗大球場", address: "新界元朗體育路6號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 3, maintStart: 480, maintEnd: 780, note: "逢星期三 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "tsw_sports", district: "元朗區", name: "天水圍運動場", address: "新界天水圍天瑞路2號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 4, maintStart: 480, maintEnd: 780, note: "逢星期四 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "wc_sports", district: "灣仔區", name: "灣仔運動場", address: "香港灣仔杜老誌道20號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 1, maintStart: 480, maintEnd: 780, note: "逢星期一 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "siu_sai_wan", district: "東區", name: "小西灣運動場", address: "香港小西灣富康街8號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 2, maintStart: 480, maintEnd: 780, note: "逢星期二 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "aberdeen_sports", district: "南區", name: "香港仔運動場", address: "香港黃竹坑道108號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 3, maintStart: 480, maintEnd: 780, note: "逢星期三 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "sham_shui_po", district: "深水埗區", name: "深水埗運動場", address: "九龍長沙灣興華街3號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 5, maintStart: 480, maintEnd: 780, note: "逢星期五 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL },
+        { id: "hammer_hill", district: "黃大仙區", name: "斧山道運動場", address: "九龍鑽石山斧山道158號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 1, maintStart: 480, maintEnd: 780, note: "逢星期一 08:00 - 13:00 例行保養", scheduleUrl: LCSD_SCHEDULE_URL }
       ];
+
+      function getCurrentStadiumStatus(s) {
+        const now = new Date();
+        const day = now.getDay();
+        const mins = now.getHours() * 60 + now.getMinutes();
+
+        if (mins < s.openMin || mins > s.closeMin) {
+          return { cls: "closed", text: "非一般開放時段" };
+        }
+        if (s.maintDay !== null && day === s.maintDay && mins >= s.maintStart && mins <= s.maintEnd) {
+          return { cls: "caution", text: "例行保養時段（留意跑道安排）" };
+        }
+        return { cls: "open", text: "一般開放時段內（以當月通告為準）" };
+      }
 
       function updateTimestamp() {
         const now = new Date();
@@ -643,8 +726,16 @@
         currentTab = tab;
         document.getElementById("tabBtnBus").classList.toggle("active", tab === "bus");
         document.getElementById("tabBtnRun").classList.toggle("active", tab === "run");
+        document.getElementById("tabBtnForecast").classList.toggle("active", tab === "forecast");
         document.getElementById("panelBus").classList.toggle("active", tab === "bus");
         document.getElementById("panelRun").classList.toggle("active", tab === "run");
+        document.getElementById("panelForecast").classList.toggle("active", tab === "forecast");
+
+        if (tab === "run") {
+          renderFavStadiums();
+        } else if (tab === "forecast" && !forecastLoaded) {
+          fetchSevenDayForecast();
+        }
       }
 
       function getUvLevelLabel(uv) {
@@ -698,6 +789,47 @@
         } catch (_) {}
       }
 
+      async function fetchSevenDayForecast() {
+        const listEl = document.getElementById("forecastList");
+        listEl.innerHTML = '<div class="empty-hint">正在向香港天文台抓取未來 7 天天氣預報...</div>';
+        try {
+          const res = await fetch("https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=tc");
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          const days = ((data && data.weatherForecast) || []).slice(0, 7);
+
+          if (days.length === 0) {
+            listEl.innerHTML = '<div class="empty-hint">暫時未能取得 7 天天氣預報資料。</div>';
+            return;
+          }
+
+          listEl.innerHTML = days.map(function (d) {
+            const maxT = d.forecastMaxtemp && d.forecastMaxtemp.value !== undefined ? d.forecastMaxtemp.value : "--";
+            const minT = d.forecastMintemp && d.forecastMintemp.value !== undefined ? d.forecastMintemp.value : "--";
+            const maxH = d.forecastMaxrh && d.forecastMaxrh.value !== undefined ? d.forecastMaxrh.value : "--";
+            const minH = d.forecastMinrh && d.forecastMinrh.value !== undefined ? d.forecastMinrh.value : "--";
+            const psr = d.PSR || "--";
+            const dateLabel = (d.forecastDate || "") + "（" + (d.week || "") + "）";
+
+            return (
+              '<div class="card">' +
+                '<div class="forecast-top">' +
+                  '<span class="forecast-date">' + dateLabel + '</span>' +
+                  '<span class="forecast-temp">' + minT + '°C - ' + maxT + '°C</span>' +
+                '</div>' +
+                '<div class="forecast-desc">' + (d.forecastWeather || "") + '</div>' +
+                '<div class="forecast-meta">💧 濕度：' + minH + '-' + maxH + '% ｜ 🌧️ 降雨概率：' + psr + '</div>' +
+              '</div>'
+            );
+          }).join("");
+
+          forecastLoaded = true;
+          updateTimestamp();
+        } catch (err) {
+          listEl.innerHTML = '<div class="empty-hint">讀取 7 天天氣失敗：' + err.message + '</div>';
+        }
+      }
+
       function updateCountdownUI() {
         const toggle = document.getElementById("autoRefreshToggle");
         const pill = document.getElementById("countdownDisplay");
@@ -733,9 +865,11 @@
         await fetchHkoWeather();
         if (currentTab === "bus") {
           await renderFavBuses();
-        } else {
+        } else if (currentTab === "run") {
           renderFavStadiums();
           updateTimestamp();
+        } else if (currentTab === "forecast") {
+          await fetchSevenDayForecast();
         }
       }
 
@@ -750,11 +884,15 @@
         return allKmbStopsMap;
       }
 
-      function removeFavBus(id) {
-        favBuses = favBuses.filter(function (f) { return f.id !== id; });
+      function syncAllBusViews() {
         safeWriteStorage(STORAGE_KEYS.BUS, favBuses);
         renderFavBuses();
         if (searchedRouteGroups.length > 0) renderBusSearchResults();
+      }
+
+      function removeFavBus(id) {
+        favBuses = favBuses.filter(function (f) { return f.id !== id; });
+        syncAllBusViews();
       }
 
       function toggleFavBusById(id) {
@@ -764,9 +902,7 @@
         } else if (searchStopCandidateMap[id]) {
           favBuses.unshift(searchStopCandidateMap[id]);
         }
-        safeWriteStorage(STORAGE_KEYS.BUS, favBuses);
-        renderFavBuses();
-        renderBusSearchResults();
+        syncAllBusViews();
       }
 
       async function renderFavBuses() {
@@ -779,7 +915,8 @@
           updateTimestamp();
           return;
         }
-       listEl.innerHTML = favBuses.map(function (b) {
+
+        listEl.innerHTML = favBuses.map(function (b) {
           const co = b.company || "KMB";
           const coText = co === "CTB" ? "城巴" : "九巴";
           return (
@@ -1050,13 +1187,21 @@
         });
       }
 
-      function buildStadiumCardHtml(s, isFav) {
+      function buildStadiumCardHtml(s, isFav, showLiveStatus) {
         const mapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.name + " " + s.address);
+        const st = getCurrentStadiumStatus(s);
+        const statusHtml = showLiveStatus
+          ? '<span class="status-pill ' + st.cls + '">狀態：' + st.text + '</span>'
+          : "";
+
         return (
           '<div class="card ' + (isFav ? "fav-card" : "") + '">' +
             '<div class="stadium-top">' +
               '<div>' +
-                '<span class="district-pill">' + s.district + '</span>' +
+                '<div class="pill-row">' +
+                  '<span class="district-pill">' + s.district + '</span>' +
+                  statusHtml +
+                '</div>' +
                 '<div class="stadium-title">' + s.name + '</div>' +
               '</div>' +
               '<button type="button" class="btn-fav ' + (isFav ? "added" : "") + '" data-toggle-stadium="' + s.id + '">' +
@@ -1066,7 +1211,7 @@
             '<div class="stadium-detail">' +
               '📍 ' + s.address + '<br/>' +
               '🕒 常規開放：' + s.hours + '<br/>' +
-              '⚠️ 保養提示：' + s.note +
+              '⚠️ 備註：' + s.note +
             '</div>' +
             '<div class="stadium-actions">' +
               '<a class="link-btn" href="' + s.scheduleUrl + '" target="_blank" rel="noopener noreferrer">📅 查閱康文署當月開放時間表</a>' +
@@ -1076,6 +1221,12 @@
         );
       }
 
+      function syncAllStadiumViews() {
+        safeWriteStorage(STORAGE_KEYS.RUN, favStadiums);
+        renderFavStadiums();
+        filterStadiums();
+      }
+
       function toggleFavStadium(id) {
         const idx = favStadiums.indexOf(id);
         if (idx >= 0) {
@@ -1083,9 +1234,7 @@
         } else {
           favStadiums.unshift(id);
         }
-        safeWriteStorage(STORAGE_KEYS.RUN, favStadiums);
-        renderFavStadiums();
-        filterStadiums();
+        syncAllStadiumViews();
       }
 
       function bindStadiumButtons(container) {
@@ -1110,7 +1259,7 @@
           .map(function (id) { return STADIUM_DATA.find(function (s) { return s.id === id; }); })
           .filter(Boolean);
 
-        listEl.innerHTML = items.map(function (s) { return buildStadiumCardHtml(s, true); }).join("");
+        listEl.innerHTML = items.map(function (s) { return buildStadiumCardHtml(s, true, true); }).join("");
         bindStadiumButtons(listEl);
       }
 
@@ -1131,14 +1280,14 @@
         }
 
         resultEl.innerHTML = filtered.map(function (s) {
-          return buildStadiumCardHtml(s, favStadiums.indexOf(s.id) !== -1);
+          return buildStadiumCardHtml(s, favStadiums.indexOf(s.id) !== -1, false);
         }).join("");
         bindStadiumButtons(resultEl);
       }
 
-      // 綁定所有按鈕與輸入框事件
       document.getElementById("tabBtnBus").addEventListener("click", function () { switchTab("bus"); });
       document.getElementById("tabBtnRun").addEventListener("click", function () { switchTab("run"); });
+      document.getElementById("tabBtnForecast").addEventListener("click", function () { switchTab("forecast"); });
       document.getElementById("manualRefreshBtn").addEventListener("click", manualRefresh);
       document.getElementById("autoRefreshToggle").addEventListener("change", function () {
         if (this.checked) {
@@ -1158,7 +1307,6 @@
       document.getElementById("districtSelect").addEventListener("change", filterStadiums);
       document.getElementById("stadiumKeyword").addEventListener("input", filterStadiums);
 
-      // 初始化
       initDistrictDropdown();
       fetchHkoWeather();
       renderFavBuses();
