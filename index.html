@@ -1280,4 +1280,190 @@
               '⚠️ 備註：' + s.note +
             '</div>' +
             '<div class="stadium-actions">' +
-              '<a class="link-btn" href="' +
+              '<a class="link-btn" href="' + s.scheduleUrl + '" target="_blank" rel="noopener noreferrer">📅 查閱康文署當月開放時間表</a>' +
+              '<a class="link-btn map-btn" href="' + mapUrl + '" target="_blank" rel="noopener noreferrer">🗺️ 地圖位置</a>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function syncAllStadiumViews() {
+        safeWriteStorage(STORAGE_KEYS.RUN, favStadiums);
+        renderFavStadiums();
+        filterStadiums();
+      }
+
+      function toggleFavStadium(id) {
+        const idx = favStadiums.indexOf(id);
+        if (idx >= 0) {
+          favStadiums.splice(idx, 1);
+        } else {
+          favStadiums.unshift(id);
+        }
+        syncAllStadiumViews();
+      }
+
+      function bindStadiumButtons(container) {
+        container.querySelectorAll("[data-toggle-stadium]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            toggleFavStadium(btn.getAttribute("data-toggle-stadium"));
+          });
+        });
+      }
+
+      function renderFavStadiums() {
+        const listEl = document.getElementById("favRunList");
+        const countEl = document.getElementById("favRunCount");
+        if (countEl) countEl.textContent = favStadiums.length + " 個";
+
+        if (favStadiums.length === 0) {
+          listEl.innerHTML = '<div class="empty-hint">暫未收藏任何緩跑徑，請在下方按地區選擇並加入我的最愛。</div>';
+          return;
+        }
+
+        const items = favStadiums
+          .map(function (id) { return stadiumData.find(function (s) { return s.id === id; }); })
+          .filter(Boolean);
+
+        listEl.innerHTML = items.map(function (s) { return buildStadiumCardHtml(s, true, true); }).join("");
+        bindStadiumButtons(listEl);
+      }
+
+      function filterStadiums() {
+        const selectedDistrict = document.getElementById("districtSelect").value;
+        const kw = document.getElementById("stadiumKeyword").value.trim();
+        const resultEl = document.getElementById("stadiumSearchResult");
+
+        const filtered = stadiumData.filter(function (s) {
+          const matchDistrict = selectedDistrict === "ALL" || s.district === selectedDistrict;
+          const matchKw = !kw || s.name.indexOf(kw) !== -1 || s.address.indexOf(kw) !== -1 || s.district.indexOf(kw) !== -1;
+          return matchDistrict && matchKw;
+        });
+
+        if (filtered.length === 0) {
+          resultEl.innerHTML = '<div class="empty-hint">找不到符合條件的運動場或緩跑徑。</div>';
+          return;
+        }
+
+        resultEl.innerHTML = filtered.map(function (s) {
+          return buildStadiumCardHtml(s, favStadiums.indexOf(s.id) !== -1, false);
+        }).join("");
+        bindStadiumButtons(resultEl);
+      }
+
+      // Export / Import JSON 功能
+      function setBackupMsg(text, isErr) {
+        const el = document.getElementById("backupMsg");
+        if (!el) return;
+        el.textContent = text;
+        el.className = isErr ? "backup-msg err" : "backup-msg";
+      }
+
+      function exportFavoritesJson() {
+        const payload = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          buses: favBuses,
+          stadiums: favStadiums
+        };
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const box = document.getElementById("backupJsonTextarea");
+        box.value = jsonStr;
+
+        try {
+          const blob = new Blob([jsonStr], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "my-favorites.json";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        } catch (_) {}
+
+        setBackupMsg("已產生備份 JSON（巴士 " + favBuses.length + " 個、緩跑徑 " + favStadiums.length + " 個）。", false);
+      }
+
+      async function copyFavoritesJson() {
+        const box = document.getElementById("backupJsonTextarea");
+        if (!box.value.trim()) exportFavoritesJson();
+        try {
+          await navigator.clipboard.writeText(box.value);
+          setBackupMsg("已複製 JSON 文字到剪貼簿。", false);
+        } catch (_) {
+          box.select();
+          setBackupMsg("請手動全選複製上方 JSON 文字。", false);
+        }
+      }
+
+      async function importFavoritesJson() {
+        const box = document.getElementById("backupJsonTextarea");
+        const raw = box.value.trim();
+        if (!raw) {
+          setBackupMsg("請先貼上要匯入嘅 JSON 內容。", true);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.buses) || !Array.isArray(parsed.stadiums)) {
+            setBackupMsg("JSON 格式唔啱，必須包含 buses 同 stadiums 陣列。", true);
+            return;
+          }
+          favBuses = parsed.buses;
+          favStadiums = parsed.stadiums;
+          safeWriteStorage(STORAGE_KEYS.BUS, favBuses);
+          safeWriteStorage(STORAGE_KEYS.RUN, favStadiums);
+          await renderFavBuses();
+          renderFavStadiums();
+          filterStadiums();
+          if (searchedRouteGroups.length > 0) renderBusSearchResults();
+          setBackupMsg("已成功還原（巴士 " + favBuses.length + " 個、緩跑徑 " + favStadiums.length + " 個）。", false);
+        } catch (err) {
+          setBackupMsg("JSON 解析失敗：" + err.message, true);
+        }
+      }
+
+      // 事件綁定
+      document.getElementById("tabBtnBus").addEventListener("click", function () { switchTab("bus"); });
+      document.getElementById("tabBtnRun").addEventListener("click", function () { switchTab("run"); });
+      document.getElementById("tabBtnForecast").addEventListener("click", function () { switchTab("forecast"); });
+      document.getElementById("manualRefreshBtn").addEventListener("click", manualRefresh);
+      document.getElementById("autoRefreshToggle").addEventListener("change", function () {
+        if (this.checked) {
+          countdownSec = 30;
+          startAutoRefreshLoop();
+        } else if (countdownTimer) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+        updateCountdownUI();
+      });
+      document.getElementById("toggleBackupBoxBtn").addEventListener("click", function () {
+        const p = document.getElementById("backupPanel");
+        p.style.display = p.style.display === "none" ? "block" : "none";
+      });
+      document.getElementById("exportJsonBtn").addEventListener("click", exportFavoritesJson);
+      document.getElementById("copyJsonBtn").addEventListener("click", copyFavoritesJson);
+      document.getElementById("importJsonBtn").addEventListener("click", importFavoritesJson);
+      document.getElementById("searchRouteBtn").addEventListener("click", searchBusRoute);
+      document.getElementById("routeInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") searchBusRoute();
+      });
+      document.getElementById("stopKeywordInput").addEventListener("input", renderBusSearchResults);
+      document.getElementById("districtSelect").addEventListener("change", filterStadiums);
+      document.getElementById("stadiumKeyword").addEventListener("input", filterStadiums);
+
+      // 初始化
+      rebuildDistrictDropdown();
+      fetchHkoWeather();
+      renderFavBuses();
+      renderFavStadiums();
+      filterStadiums();
+      loadStadiumJson();
+      updateCountdownUI();
+      startAutoRefreshLoop();
+    })();
+  </script>
+</body>
+</html>
