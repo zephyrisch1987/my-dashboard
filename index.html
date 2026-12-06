@@ -779,5 +779,394 @@
           updateTimestamp();
           return;
         }
+       listEl.innerHTML = favBuses.map(function (b) {
+          const co = b.company || "KMB";
+          const coText = co === "CTB" ? "城巴" : "九巴";
+          return (
+            '<div class="card fav-card" id="fav-bus-' + b.id + '">' +
+              '<div class="bus-top">' +
+                '<div>' +
+                  '<span class="co-label ' + co + '">' + coText + '</span>' +
+                  '<span class="route-tag ' + co + '">' + b.route + '</span>' +
+                  '<span class="dest-title">往 ' + b.dest + '</span>' +
+                  '<div class="stop-sub">📍 ' + b.stopName + '</div>' +
+                '</div>' +
+                '<button type="button" class="btn-fav added" data-remove-bus="' + b.id + '">★ 移除</button>' +
+              '</div>' +
+              '<div class="eta-body" style="font-size:0.85rem; color:var(--sub);">載入實時到站中...</div>' +
+            '</div>'
+          );
+        }).join("");
 
-        listEl.innerHTML = favBuses.map(function (b)
+        listEl.querySelectorAll("[data-remove-bus]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            removeFavBus(btn.getAttribute("data-remove-bus"));
+          });
+        });
+
+        await Promise.all(favBuses.map(async function (b) {
+          const cardEl = document.getElementById("fav-bus-" + b.id);
+          if (!cardEl) return;
+          const bodyEl = cardEl.querySelector(".eta-body");
+          const co = b.company || "KMB";
+
+          try {
+            let validEtas = [];
+            if (co === "KMB") {
+              const url = "https://data.etabus.gov.hk/v1/transport/kmb/eta/" + b.stopId + "/" + b.route + "/" + (b.serviceType || "1");
+              const res = await fetch(url);
+              const json = await res.json();
+              validEtas = ((json && json.data) || []).filter(function (item) {
+                return item.eta && (!b.bound || item.dir === b.bound);
+              });
+            } else if (co === "CTB") {
+              const url = "https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/" + b.stopId + "/" + b.route;
+              const res = await fetch(url);
+              const json = await res.json();
+              validEtas = ((json && json.data) || []).filter(function (item) {
+                return item.eta && (!b.bound || item.dir === b.bound);
+              });
+            }
+
+            if (validEtas.length === 0) {
+              bodyEl.innerHTML = '<span class="rmk-tag">暫無未來 60 分鐘班次（或已過尾班車）</span>';
+              return;
+            }
+
+            bodyEl.innerHTML = validEtas.slice(0, 3).map(function (e, idx) {
+              const etaTime = new Date(e.eta);
+              const diffMin = Math.max(0, Math.round((etaTime - new Date()) / 60000));
+              const clock = etaTime.toTimeString().slice(0, 5);
+              const minLabel = diffMin === 0 ? "即將到達" : diffMin + " 分鐘";
+              const soonCls = diffMin <= 2 ? "soon" : "";
+              const rmk = e.rmk_tc
+                ? '<span class="rmk-tag">' + e.rmk_tc + '</span>'
+                : '<span style="font-size:0.78rem;color:#94a3b8;">第 ' + (idx + 1) + ' 班</span>';
+
+              return (
+                '<div class="eta-row">' +
+                  '<div>' +
+                    '<span class="eta-min ' + soonCls + '">' + minLabel + '</span>' +
+                    '<span class="eta-clock">(' + clock + ')</span>' +
+                  '</div>' +
+                  '<div>' + rmk + '</div>' +
+                '</div>'
+              );
+            }).join("");
+          } catch (err) {
+            bodyEl.innerHTML = '<span style="color:#dc2626;font-size:0.82rem;">讀取失敗：' + err.message + '</span>';
+          }
+        }));
+
+        updateTimestamp();
+      }
+
+      function renderBusSearchResults() {
+        const resultEl = document.getElementById("busSearchResult");
+        const kw = document.getElementById("stopKeywordInput").value.trim();
+
+        let html = "";
+        searchedRouteGroups.forEach(function (group) {
+          const filteredStops = kw
+            ? group.stops.filter(function (s) { return s.stopName.indexOf(kw) !== -1; })
+            : group.stops;
+
+          if (filteredStops.length === 0) return;
+
+          const specialNote = group.serviceType !== "1" ? " [特別班次 " + group.serviceType + "]" : "";
+          html += '<div class="dir-group-title">方向：' + group.orig + ' ➔ 往 ' + group.dest + specialNote + '</div>';
+
+          html += filteredStops.map(function (s) {
+            searchStopCandidateMap[s.id] = s;
+            const isAdded = favBuses.some(function (f) { return f.id === s.id; });
+            return (
+              '<div class="stop-item">' +
+                '<div>' +
+                  '<span class="stop-seq">#' + s.seq + '</span>' +
+                  '<strong>' + s.stopName + '</strong>' +
+                '</div>' +
+                '<button type="button" class="btn-fav ' + (isAdded ? "added" : "") + '" data-toggle-bus="' + s.id + '">' +
+                  (isAdded ? "✓ 已在最愛" : "＋ 我的最愛") +
+                '</button>' +
+              '</div>'
+            );
+          }).join("");
+        });
+
+        resultEl.innerHTML = html || '<div style="padding:10px 0;color:var(--sub);font-size:0.88rem;">找不到符合「' + kw + '」的停靠站。</div>';
+
+        resultEl.querySelectorAll("[data-toggle-bus]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            toggleFavBusById(btn.getAttribute("data-toggle-bus"));
+          });
+        });
+      }
+
+      async function searchBusRoute() {
+        const company = document.getElementById("companySelect").value;
+        const rawRoute = document.getElementById("routeInput").value.trim().toUpperCase();
+        const resultEl = document.getElementById("busSearchResult");
+        const filterWrap = document.getElementById("stopFilterWrap");
+
+        if (!rawRoute) {
+          alert("請先輸入巴士路線號碼，例如 74X 或 969");
+          return;
+        }
+
+        const coName = company === "CTB" ? "城巴" : "九巴";
+        resultEl.innerHTML = '<div style="padding:10px 0;color:var(--sub);font-size:0.88rem;">正在向' + coName + '開放數據查詢 ' + rawRoute + ' 路線與站點...</div>';
+        filterWrap.style.display = "none";
+        document.getElementById("stopKeywordInput").value = "";
+        searchStopCandidateMap = {};
+
+        try {
+          if (company === "KMB") {
+            const results = await Promise.all([
+              ensureKmbStopsMap(),
+              fetch("https://data.etabus.gov.hk/v1/transport/kmb/route/"),
+              fetch("https://data.etabus.gov.hk/v1/transport/kmb/route-stop/")
+            ]);
+            const stopsMap = results[0];
+            const routeJson = await results[1].json();
+            const routeStopsJson = await results[2].json();
+
+            const matchedRoutes = ((routeJson && routeJson.data) || []).filter(function (r) {
+              return r.route === rawRoute;
+            });
+
+            if (matchedRoutes.length === 0) {
+              resultEl.innerHTML = '<div style="padding:10px 0;color:#b91c1c;font-size:0.88rem;">找不到九巴路線「' + rawRoute + '」，請確認號碼或切換至城巴再試。</div>';
+              return;
+            }
+
+            searchedRouteGroups = matchedRoutes.map(function (r) {
+              const stops = ((routeStopsJson && routeStopsJson.data) || [])
+                .filter(function (rs) {
+                  return rs.route === r.route && rs.bound === r.bound && rs.service_type === r.service_type;
+                })
+                .sort(function (a, b) { return Number(a.seq) - Number(b.seq); })
+                .map(function (rs) {
+                  return {
+                    id: "KMB_" + rs.stop + "_" + r.route + "_" + r.service_type + "_" + r.bound,
+                    company: "KMB",
+                    stopId: rs.stop,
+                    seq: rs.seq,
+                    stopName: stopsMap[rs.stop] || ("站點 (" + rs.stop + ")"),
+                    route: r.route,
+                    serviceType: r.service_type,
+                    bound: r.bound,
+                    dest: r.dest_tc,
+                    orig: r.orig_tc
+                  };
+                });
+
+              return {
+                company: "KMB",
+                route: r.route,
+                serviceType: r.service_type,
+                orig: r.orig_tc,
+                dest: r.dest_tc,
+                stops: stops
+              };
+            });
+          } else {
+            const routeRes = await fetch("https://rt.data.gov.hk/v2/transport/citybus/route/CTB/" + rawRoute);
+            const routeJson = await routeRes.json();
+            const rData = routeJson && routeJson.data;
+
+            if (!rData || !rData.route) {
+              resultEl.innerHTML = '<div style="padding:10px 0;color:#b91c1c;font-size:0.88rem;">找不到城巴路線「' + rawRoute + '」，請確認號碼或切換至九巴再試。</div>';
+              return;
+            }
+
+            const directions = [
+              { dirKey: "outbound", boundCode: "O", orig: rData.orig_tc, dest: rData.dest_tc },
+              { dirKey: "inbound", boundCode: "I", orig: rData.dest_tc, dest: rData.orig_tc }
+            ];
+
+            const groups = [];
+            for (let i = 0; i < directions.length; i++) {
+              const d = directions[i];
+              const rsRes = await fetch("https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/" + rawRoute + "/" + d.dirKey);
+              const rsJson = await rsRes.json();
+              const rawStops = ((rsJson && rsJson.data) || []).sort(function (a, b) {
+                return Number(a.seq) - Number(b.seq);
+              });
+              if (rawStops.length === 0) continue;
+
+              const enrichedStops = await Promise.all(rawStops.map(async function (rs) {
+                let stopName = "站點 (" + rs.stop + ")";
+                try {
+                  const sRes = await fetch("https://rt.data.gov.hk/v2/transport/citybus/stop/" + rs.stop);
+                  const sJson = await sRes.json();
+                  if (sJson && sJson.data && sJson.data.name_tc) stopName = sJson.data.name_tc;
+                } catch (_) {}
+
+                return {
+                  id: "CTB_" + rs.stop + "_" + rawRoute + "_1_" + d.boundCode,
+                  company: "CTB",
+                  stopId: rs.stop,
+                  seq: rs.seq,
+                  stopName: stopName,
+                  route: rawRoute,
+                  serviceType: "1",
+                  bound: d.boundCode,
+                  dest: d.dest,
+                  orig: d.orig
+                };
+              }));
+
+              groups.push({
+                company: "CTB",
+                route: rawRoute,
+                serviceType: "1",
+                orig: d.orig,
+                dest: d.dest,
+                stops: enrichedStops
+              });
+            }
+
+            searchedRouteGroups = groups;
+          }
+
+          filterWrap.style.display = "block";
+          renderBusSearchResults();
+        } catch (err) {
+          resultEl.innerHTML = '<div style="color:#b91c1c;font-size:0.88rem;">搜尋時發生錯誤：' + err.message + '</div>';
+        }
+      }
+
+      function initDistrictDropdown() {
+        const select = document.getElementById("districtSelect");
+        const districts = [];
+        STADIUM_DATA.forEach(function (s) {
+          if (districts.indexOf(s.district) === -1) districts.push(s.district);
+        });
+        districts.forEach(function (d) {
+          const opt = document.createElement("option");
+          opt.value = d;
+          opt.textContent = d;
+          select.appendChild(opt);
+        });
+      }
+
+      function buildStadiumCardHtml(s, isFav) {
+        const mapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.name + " " + s.address);
+        return (
+          '<div class="card ' + (isFav ? "fav-card" : "") + '">' +
+            '<div class="stadium-top">' +
+              '<div>' +
+                '<span class="district-pill">' + s.district + '</span>' +
+                '<div class="stadium-title">' + s.name + '</div>' +
+              '</div>' +
+              '<button type="button" class="btn-fav ' + (isFav ? "added" : "") + '" data-toggle-stadium="' + s.id + '">' +
+                (isFav ? "★ 移除" : "＋ 我的最愛") +
+              '</button>' +
+            '</div>' +
+            '<div class="stadium-detail">' +
+              '📍 ' + s.address + '<br/>' +
+              '🕒 常規開放：' + s.hours + '<br/>' +
+              '⚠️ 保養提示：' + s.note +
+            '</div>' +
+            '<div class="stadium-actions">' +
+              '<a class="link-btn" href="' + s.scheduleUrl + '" target="_blank" rel="noopener noreferrer">📅 查閱康文署當月開放時間表</a>' +
+              '<a class="link-btn map-btn" href="' + mapUrl + '" target="_blank" rel="noopener noreferrer">🗺️ 地圖位置</a>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function toggleFavStadium(id) {
+        const idx = favStadiums.indexOf(id);
+        if (idx >= 0) {
+          favStadiums.splice(idx, 1);
+        } else {
+          favStadiums.unshift(id);
+        }
+        safeWriteStorage(STORAGE_KEYS.RUN, favStadiums);
+        renderFavStadiums();
+        filterStadiums();
+      }
+
+      function bindStadiumButtons(container) {
+        container.querySelectorAll("[data-toggle-stadium]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            toggleFavStadium(btn.getAttribute("data-toggle-stadium"));
+          });
+        });
+      }
+
+      function renderFavStadiums() {
+        const listEl = document.getElementById("favRunList");
+        const countEl = document.getElementById("favRunCount");
+        if (countEl) countEl.textContent = favStadiums.length + " 個";
+
+        if (favStadiums.length === 0) {
+          listEl.innerHTML = '<div class="empty-hint">暫未收藏任何緩跑徑，請在下方按地區選擇並加入我的最愛。</div>';
+          return;
+        }
+
+        const items = favStadiums
+          .map(function (id) { return STADIUM_DATA.find(function (s) { return s.id === id; }); })
+          .filter(Boolean);
+
+        listEl.innerHTML = items.map(function (s) { return buildStadiumCardHtml(s, true); }).join("");
+        bindStadiumButtons(listEl);
+      }
+
+      function filterStadiums() {
+        const selectedDistrict = document.getElementById("districtSelect").value;
+        const kw = document.getElementById("stadiumKeyword").value.trim();
+        const resultEl = document.getElementById("stadiumSearchResult");
+
+        const filtered = STADIUM_DATA.filter(function (s) {
+          const matchDistrict = selectedDistrict === "ALL" || s.district === selectedDistrict;
+          const matchKw = !kw || s.name.indexOf(kw) !== -1 || s.address.indexOf(kw) !== -1 || s.district.indexOf(kw) !== -1;
+          return matchDistrict && matchKw;
+        });
+
+        if (filtered.length === 0) {
+          resultEl.innerHTML = '<div class="empty-hint">找不到符合條件的運動場或緩跑徑。</div>';
+          return;
+        }
+
+        resultEl.innerHTML = filtered.map(function (s) {
+          return buildStadiumCardHtml(s, favStadiums.indexOf(s.id) !== -1);
+        }).join("");
+        bindStadiumButtons(resultEl);
+      }
+
+      // 綁定所有按鈕與輸入框事件
+      document.getElementById("tabBtnBus").addEventListener("click", function () { switchTab("bus"); });
+      document.getElementById("tabBtnRun").addEventListener("click", function () { switchTab("run"); });
+      document.getElementById("manualRefreshBtn").addEventListener("click", manualRefresh);
+      document.getElementById("autoRefreshToggle").addEventListener("change", function () {
+        if (this.checked) {
+          countdownSec = 30;
+          startAutoRefreshLoop();
+        } else if (countdownTimer) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+        updateCountdownUI();
+      });
+      document.getElementById("searchRouteBtn").addEventListener("click", searchBusRoute);
+      document.getElementById("routeInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") searchBusRoute();
+      });
+      document.getElementById("stopKeywordInput").addEventListener("input", renderBusSearchResults);
+      document.getElementById("districtSelect").addEventListener("change", filterStadiums);
+      document.getElementById("stadiumKeyword").addEventListener("input", filterStadiums);
+
+      // 初始化
+      initDistrictDropdown();
+      fetchHkoWeather();
+      renderFavBuses();
+      renderFavStadiums();
+      filterStadiums();
+      updateCountdownUI();
+      startAutoRefreshLoop();
+    })();
+  </script>
+</body>
+</html>
