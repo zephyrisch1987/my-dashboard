@@ -763,19 +763,56 @@
         filterStadiums();
       }
 
-      function getCurrentStadiumStatus(s) {
-        const now = new Date();
-        const day = now.getDay();
-        const mins = now.getHours() * 60 + now.getMinutes();
+      function formatCodeToStatus(code) {
+  if (code === "A") return { cls: "open", text: "A · 緩跑開放" };
+  if (code === "L") return { cls: "caution", text: "L · 開放外圍線道" };
+  if (code === "B") return { cls: "caution", text: "B · 團體預訂（跑道暫停開放）" };
+  if (code === "M") return { cls: "closed", text: "M · 場地關閉" };
+  return null;
+}
 
-        if (mins < s.openMin || mins > s.closeMin) {
-          return { cls: "closed", text: "非一般開放時段" };
-        }
-        if (s.maintDay !== null && s.maintDay !== undefined && day === s.maintDay && mins >= s.maintStart && mins <= s.maintEnd) {
-          return { cls: "caution", text: "例行保養時段（留意跑道安排）" };
-        }
-        return { cls: "open", text: "一般開放時段內（以當月通告為準）" };
+function getCurrentStadiumStatus(s) {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const dateKey = yyyy + "-" + mm + "-" + dd;
+  const mins = now.getHours() * 60 + now.getMinutes();
+
+  if (s.monthlySchedule && s.monthlySchedule[dateKey]) {
+    const entry = s.monthlySchedule[dateKey];
+    if (Array.isArray(entry.slots) && entry.slots.length > 0) {
+      const startMin = typeof s.slotStartMin === "number" ? s.slotStartMin : 390;
+      const stepMin = typeof s.slotStepMin === "number" ? s.slotStepMin : 30;
+      const idx = Math.floor((mins - startMin) / stepMin);
+      if (idx >= 0 && idx < entry.slots.length) {
+        const mapped = formatCodeToStatus(entry.slots[idx]);
+        if (mapped) return mapped;
       }
+      return { cls: "closed", text: "非編排時段內" };
+    }
+    if (entry.until) {
+      const parts = entry.until.split(":");
+      const cutoffMin = Number(parts[0]) * 60 + Number(parts[1] || 0);
+      const chosenCode = mins < cutoffMin ? entry.beforeCode : entry.afterCode;
+      const mapped = formatCodeToStatus(chosenCode);
+      if (mapped) return mapped;
+    }
+    if (entry.default) {
+      const mapped = formatCodeToStatus(entry.default);
+      if (mapped) return mapped;
+    }
+  }
+
+  const day = now.getDay();
+  if (mins < s.openMin || mins > s.closeMin) {
+    return { cls: "closed", text: "非一般開放時段" };
+  }
+  if (s.maintDay !== null && s.maintDay !== undefined && day === s.maintDay && mins >= s.maintStart && mins <= s.maintEnd) {
+    return { cls: "caution", text: "例行保養時段（留意跑道安排）" };
+  }
+  return { cls: "open", text: "一般開放時段內（以當月通告為準）" };
+}
 
       function updateTimestamp() {
         const now = new Date();
