@@ -5,16 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>我的香港生活資訊看板</title>
+  <title>香港即時交通與緩跑徑看板</title>
   <style>
     :root {
-      --bg: #f2f4f8;
+      --bg: #f3f5f9;
       --card: #ffffff;
-      --primary: #0066cc;
-      --text: #1a1a1a;
-      --sub: #666666;
-      --accent: #e63946;
-      --border: #e5e7eb;
+      --primary: #005eb8;
+      --primary-light: #e8f1fb;
+      --bus-red: #d90429;
+      --green: #15803d;
+      --green-light: #dcfce7;
+      --star: #f59e0b;
+      --text: #1e293b;
+      --sub: #64748b;
+      --border: #e2e8f0;
     }
 
     * {
@@ -25,360 +29,673 @@
     }
 
     body {
-      background-color: var(--bg);
+      background: var(--bg);
       color: var(--text);
-      padding: 16px;
-      padding-bottom: 40px;
       max-width: 600px;
       margin: 0 auto;
+      padding-bottom: 48px;
     }
 
-    header {
+    /* 頂部標題列 */
+    .top-bar {
+      background: var(--card);
+      padding: 14px 16px 0;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
 
     h1 {
-      font-size: 1.35rem;
+      font-size: 1.2rem;
       font-weight: 700;
     }
 
-    .update-time {
-      font-size: 0.78rem;
+    .sub-time {
+      font-size: 0.75rem;
       color: var(--sub);
       margin-top: 2px;
     }
 
-    button.refresh-btn {
+    .refresh-btn {
       background: var(--primary);
       color: #fff;
       border: none;
       border-radius: 20px;
-      padding: 8px 16px;
-      font-size: 0.9rem;
+      padding: 7px 14px;
+      font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 2px 6px rgba(0, 102, 204, 0.25);
     }
 
-    button.refresh-btn:active {
+    .refresh-btn:active {
       opacity: 0.8;
-      transform: scale(0.98);
     }
 
-    .section-title {
-      font-size: 1rem;
-      font-weight: 700;
-      margin: 18px 0 10px;
-      color: #333;
+    /* 分頁 Tabs */
+    .tabs {
       display: flex;
-      align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
 
+    .tab-btn {
+      flex: 1;
+      padding: 10px 0;
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--sub);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    /* 分頁內容 */
+    .tab-panel {
+      display: none;
+      padding: 14px 16px;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin: 6px 0 10px;
+      color: #334155;
+    }
+
+    .badge-count {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 12px;
+    }
+
+    /* 卡片與控制項 */
     .card {
       background: var(--card);
       border-radius: 14px;
-      padding: 14px 16px;
+      padding: 14px;
       margin-bottom: 12px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
       border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
 
-    .bus-header {
+    .fav-card {
+      border-left: 4px solid var(--star);
+    }
+
+    .search-box {
       display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
+      gap: 8px;
       margin-bottom: 10px;
     }
 
-    .route-badge {
-      background: #d90429;
+    input[type="text"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+
+    input[type="text"]:focus, select:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-search {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .btn-fav {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-fav.added {
+      background: #f1f5f9;
+      color: #64748b;
+      border-color: #cbd5e1;
+    }
+
+    /* 巴士顯示樣式 */
+    .bus-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+
+    .route-tag {
+      background: var(--bus-red);
       color: #fff;
       font-weight: 800;
-      font-size: 1.15rem;
-      padding: 2px 10px;
+      font-size: 1.05rem;
+      padding: 2px 9px;
       border-radius: 6px;
       display: inline-block;
     }
 
-    .dest-text {
+    .dest-title {
+      font-weight: 700;
       font-size: 0.95rem;
-      font-weight: 600;
-      margin-left: 8px;
+      margin-left: 6px;
     }
 
-    .stop-name {
-      font-size: 0.8rem;
+    .stop-sub {
+      font-size: 0.82rem;
       color: var(--sub);
       margin-top: 4px;
     }
 
-    .eta-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .eta-item {
+    .eta-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.95rem;
+      padding: 4px 0;
+      font-size: 0.92rem;
     }
 
     .eta-min {
-      font-size: 1.15rem;
       font-weight: 700;
+      font-size: 1.08rem;
       color: var(--primary);
     }
 
-    .eta-min.arriving {
-      color: var(--accent);
+    .eta-min.soon {
+      color: var(--bus-red);
     }
 
     .eta-clock {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--sub);
-      margin-left: 6px;
+      margin-left: 4px;
     }
 
-    .remark {
-      font-size: 0.78rem;
-      color: #888;
-      background: #f3f4f6;
+    .rmk-tag {
+      font-size: 0.75rem;
+      background: #f1f5f9;
+      color: #475569;
       padding: 2px 6px;
       border-radius: 4px;
     }
 
-    .stadium-name {
-      font-size: 1.05rem;
+    /* 搜尋結果列表項目 */
+    .dir-group-title {
+      font-size: 0.88rem;
       font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 7px 10px;
+      border-radius: 8px;
+      margin: 10px 0 6px;
+    }
+
+    .stop-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 4px;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+
+    .stop-item:last-child {
+      border-bottom: none;
+    }
+
+    .stop-seq {
+      font-size: 0.78rem;
+      color: var(--sub);
+      margin-right: 4px;
+    }
+
+    /* 運動場顯示樣式 */
+    .stadium-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
       margin-bottom: 6px;
     }
 
-    .stadium-info {
-      font-size: 0.88rem;
-      color: #444;
-      line-height: 1.5;
+    .stadium-title {
+      font-size: 1.02rem;
+      font-weight: 700;
     }
 
-    .status-tag {
+    .district-pill {
       display: inline-block;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
+      background: var(--green-light);
+      color: var(--green);
       font-weight: 600;
-      padding: 3px 8px;
+      padding: 2px 8px;
       border-radius: 6px;
-      background: #dcfce7;
-      color: #166534;
-      margin-top: 8px;
+      margin-bottom: 6px;
     }
 
-    .error-msg {
-      color: #b91c1c;
-      font-size: 0.88rem;
-      background: #fee2e2;
-      padding: 10px;
-      border-radius: 8px;
+    .stadium-detail {
+      font-size: 0.86rem;
+      color: #334155;
+      line-height: 1.55;
     }
 
-    .loading {
-      color: var(--sub);
-      font-size: 0.9rem;
+    .empty-hint {
       text-align: center;
-      padding: 16px 0;
+      color: var(--sub);
+      font-size: 0.88rem;
+      padding: 18px 10px;
+      background: var(--card);
+      border-radius: 12px;
+      border: 1px dashed #cbd5e1;
+      margin-bottom: 14px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 18px 0;
     }
   </style>
 </head>
 <body>
 
-  <header>
-    <div>
-      <h1>📍 我的日常即時資訊</h1>
-      <div class="update-time" id="lastUpdate">更新中...</div>
+  <!-- 頂部導覽與分頁切換 -->
+  <div class="top-bar">
+    <div class="header-row">
+      <div>
+        <h1>📍 我的香港即時資訊</h1>
+        <div class="sub-time" id="lastUpdate">準備就緒</div>
+      </div>
+      <button class="refresh-btn" onclick="refreshActiveTab()">↻ 刷新到站</button>
     </div>
-    <button class="refresh-btn" onclick="loadAllData()">↻ 刷新</button>
-  </header>
-
-  <!-- 區塊一：實時巴士到站（直接串接政府開放 API） -->
-  <div class="section-title">🚌 指定巴士實時到站（九巴開放數據）</div>
-  <div id="busContainer">
-    <div class="loading">正在向政府開放數據平台抓取資料...</div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtnBus" onclick="switchTab('bus')">🚌 巴士到站</button>
+      <button class="tab-btn" id="tabBtnRun" onclick="switchTab('run')">🏃 緩跑徑開放</button>
+    </div>
   </div>
 
-  <!-- 區塊二：運動場／緩跑徑開放資料過濾示範 -->
-  <div class="section-title">🏃 運動場／緩跑徑資料（過濾示範）</div>
-  <div id="stadiumContainer">
-    <div class="loading">正在載入場地資料...</div>
+  <!-- ========================================== -->
+  <!-- 分頁一：巴士實時到站（九巴 Open Data API）     -->
+  <!-- ========================================== -->
+  <div class="tab-panel active" id="panelBus">
+    <div class="section-header">
+      <span>⭐ 我的最愛巴士站（置頂）</span>
+      <span class="badge-count" id="favBusCount">0 個</span>
+    </div>
+    <div id="favBusList"></div>
+
+    <div class="divider"></div>
+
+    <div class="section-header">
+      <span>🔍 按路線與停靠站搜尋（九巴）</span>
+    </div>
+    <div class="card">
+      <div class="search-box">
+        <input type="text" id="routeInput" placeholder="輸入路線，例如：74X、271、277X" autocapitalize="characters" />
+        <button class="btn-search" onclick="searchBusRoute()">搜尋路線</button>
+      </div>
+      <div id="stopFilterWrap" style="display:none; margin-bottom:8px;">
+        <input type="text" id="stopKeywordInput" placeholder="輸入站名關鍵字篩選（例如：大埔、粉嶺、轉車站）" oninput="renderBusSearchResults()" />
+      </div>
+      <div id="busSearchResult">
+        <div style="font-size:0.85rem; color:var(--sub);">輸入九巴路線號碼後按「搜尋路線」，即可揀選方向及停靠站加入我的最愛。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 分頁二：運動場／緩跑徑開放資料               -->
+  <!-- ========================================== -->
+  <div class="tab-panel" id="panelRun">
+    <div class="section-header">
+      <span>⭐ 我的最愛緩跑徑（置頂）</span>
+      <span class="badge-count" id="favRunCount">0 個</span>
+    </div>
+    <div id="favRunList"></div>
+
+    <div class="divider"></div>
+
+    <div class="section-header">
+      <span>🔍 按地區搜尋運動場緩跑徑</span>
+    </div>
+    <div class="card">
+      <div class="search-box">
+        <select id="districtSelect" onchange="filterStadiums()">
+          <option value="ALL">全港所有地區</option>
+        </select>
+      </div>
+      <input type="text" id="stadiumKeyword" placeholder="可再輸入場地名稱篩選（例如：大埔、北區）" oninput="filterStadiums()" />
+    </div>
+    <div id="stadiumSearchResult"></div>
   </div>
 
   <script>
-    // ==========================================
-    // 1. 自訂設定區（你可以喺度改想追蹤嘅路線同場地）
-    // ==========================================
-    const CONFIG = {
-      // 九巴實時到站 API 設定
-      // 你可透過九巴 API 查出任何巴士站嘅 16 位 stop_id
-      // 下面示範：大埔中心總站 (stop_id: 188B7228C43123D3) 的 74X 及 271 路線
-      busWatchList: [
-        {
-          stopId: "188B7228C43123D3",
-          stopLabel: "大埔中心總站",
-          route: "74X",
-          serviceType: "1"
-        },
-        {
-          stopId: "188B7228C43123D3",
-          stopLabel: "大埔中心總站",
-          route: "271",
-          serviceType: "1"
-        }
-      ],
-
-      // 想過濾顯示嘅運動場關鍵字
-      stadiumKeyword: "大埔"
+    // =====================================================
+    // 1. 本機儲存狀態（我的最愛持久化）
+    // =====================================================
+    const STORAGE_KEYS = {
+      BUS: "hk_my_fav_buses_v1",
+      RUN: "hk_my_fav_stadiums_v1"
     };
 
-    // ==========================================
-    // 2. 抓取九巴 Open Data 實時到站時間 (ETA)
-    // 官方 API 文件：https://data.etabus.gov.hk
-    // ==========================================
-    async function fetchBusETA() {
-      const container = document.getElementById("busContainer");
-      container.innerHTML = "";
+    let favBuses = JSON.parse(localStorage.getItem(STORAGE_KEYS.BUS) || "[]");
+    let favStadiums = JSON.parse(localStorage.getItem(STORAGE_KEYS.RUN) || "[]");
 
-      for (const item of CONFIG.busWatchList) {
-        const apiUrl = `https://data.etabus.gov.hk/v1/transport/kmb/eta/${item.stopId}/${item.route}/${item.serviceType}`;
-
-        try {
-          const res = await fetch(apiUrl);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const json = await res.json();
-
-          // 過濾出有效嘅未來班次 (eta 唔係 null)
-          const validEtas = (json.data || []).filter(d => d.eta);
-
-          const card = document.createElement("div");
-          card.className = "card";
-
-          const destTc = validEtas[0]?.dest_tc || "方向資料載入中";
-
-          let etaHtml = "";
-          if (validEtas.length === 0) {
-            etaHtml = `<div class="remark">暫時未有未來 60 分鐘班次資料（或已過尾班車）</div>`;
-          } else {
-            etaHtml = `<div class="eta-list">` + validEtas.slice(0, 3).map((e, idx) => {
-              const etaDate = new Date(e.eta);
-              const now = new Date();
-              const diffMin = Math.max(0, Math.round((etaDate - now) / 60000));
-              const timeStr = etaDate.toTimeString().slice(0, 5);
-              const minText = diffMin === 0 ? "即將到達" : `${diffMin} 分鐘`;
-              const arrivingClass = diffMin <= 2 ? "arriving" : "";
-              const remarkText = e.rmk_tc ? `<span class="remark">${e.rmk_tc}</span>` : "";
-
-              return `
-                <div class="eta-item">
-                  <div>
-                    <span class="eta-min ${arrivingClass}">${minText}</span>
-                    <span class="eta-clock">(${timeStr})</span>
-                  </div>
-                  <div>${remarkText || `第 ${idx + 1} 班`}</div>
-                </div>
-              `;
-            }).join("") + `</div>`;
-          }
-
-          card.innerHTML = `
-            <div class="bus-header">
-              <div>
-                <span class="route-badge">${item.route}</span>
-                <span class="dest-text">往 ${destTc}</span>
-                <div class="stop-name">上車站：${item.stopLabel}</div>
-              </div>
-            </div>
-            ${etaHtml}
-          `;
-          container.appendChild(card);
-
-        } catch (err) {
-          container.innerHTML += `
-            <div class="card error-msg">
-              無法讀取 ${item.route} 線資料：${err.message}
-            </div>
-          `;
-        }
-      }
-    }
-
-    // ==========================================
-    // 3. 康文署運動場／緩跑徑開放資料抓取與過濾
-    // 提示：康文署喺 DATA.GOV.HK 提供運動場設施及緩跑徑開放時間 JSON/CSV。
-    // 由於部分政府靜態檔案伺服器 (lcsd.gov.hk) 無開 CORS 標頭，
-    // 純前端直接 fetch 有機會被瀏覽器阻擋；若遇到 CORS 限制，可改用免費 Cloudflare Worker 做轉發。
-    // 下面先串接有開放 CORS 嘅政府設施／場地 API 作即時過濾示範：
-    // ==========================================
-    async function fetchStadiumInfo() {
-      const container = document.getElementById("stadiumContainer");
-
-      // 示範：以開放數據 JSON 結構展示如何按關鍵字過濾特定運動場
-      // 你亦可以將下面 URL 換成任何支援 CORS 嘅 DATA.GOV.HK JSON API
-      const sampleData = [
+    // 預設給初次使用者一個範例（若完全無紀錄時）
+    if (favBuses.length === 0 && !localStorage.getItem(STORAGE_KEYS.BUS)) {
+      favBuses = [
         {
-          name_tc: "大埔運動場",
-          district_tc: "大埔區",
-          address_tc: "新界大埔頭路21號",
-          jogging_hours: "每日 06:30 - 22:30（如無大型賽事或保養）",
-          maintenance_note: "逢星期三 08:00 - 13:00 進行草地及跑道保養（部分跑道可能暫停）"
-        },
-        {
-          name_tc: "沙田運動場",
-          district_tc: "沙田區",
-          address_tc: "新界沙田源禾路18號",
-          jogging_hours: "每日 06:30 - 22:30",
-          maintenance_note: "逢星期二 08:00 - 13:00 例行保養"
+          id: "188B7228C43123D3_74X_1",
+          stopId: "188B7228C43123D3",
+          stopName: "大埔中心總站",
+          route: "74X",
+          serviceType: "1",
+          dest: "觀塘碼頭"
         }
       ];
-
-      // 過濾出符合 CONFIG.stadiumKeyword 的項目
-      const filtered = sampleData.filter(item =>
-        item.name_tc.includes(CONFIG.stadiumKeyword) ||
-        item.district_tc.includes(CONFIG.stadiumKeyword)
-      );
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="card">找不到包含「${CONFIG.stadiumKeyword}」的場地資料</div>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map(s => `
-        <div class="card">
-          <div class="stadium-name">${s.name_tc}（${s.district_tc}）</div>
-          <div class="stadium-info">
-            📍 地址：${s.address_tc}<br/>
-            🕒 緩跑徑開放：${s.jogging_hours}<br/>
-            ⚠️ 保養提示：${s.maintenance_note}
-          </div>
-          <div class="status-tag">已按「${CONFIG.stadiumKeyword}」自動過濾</div>
-        </div>
-      `).join("");
+      saveFavBuses();
     }
 
-    // ==========================================
-    // 4. 頁面載入時執行
-    // ==========================================
-    async function loadAllData() {
-      document.getElementById("lastUpdate").textContent = "正在更新資料...";
-      await Promise.all([fetchBusETA(), fetchStadiumInfo()]);
+    function saveFavBuses() {
+      localStorage.setItem(STORAGE_KEYS.BUS, JSON.stringify(favBuses));
+    }
+
+    function saveFavStadiums() {
+      localStorage.setItem(STORAGE_KEYS.RUN, JSON.stringify(favStadiums));
+    }
+
+    // =====================================================
+    // 2. 分頁切換控制
+    // =====================================================
+    let currentTab = "bus";
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById("tabBtnBus").classList.toggle("active", tab === "bus");
+      document.getElementById("tabBtnRun").classList.toggle("active", tab === "run");
+      document.getElementById("panelBus").classList.toggle("active", tab === "bus");
+      document.getElementById("panelRun").classList.toggle("active", tab === "run");
+    }
+
+    function refreshActiveTab() {
+      if (currentTab === "bus") {
+        renderFavBuses();
+      } else {
+        renderFavStadiums();
+        updateTimestamp();
+      }
+    }
+
+    function updateTimestamp() {
       const now = new Date();
       document.getElementById("lastUpdate").textContent =
         `最後更新：${now.toTimeString().slice(0, 8)}`;
     }
 
-    loadAllData();
-  </script>
-</body>
-</html>
+    // =====================================================
+    // 3. 巴士模組：置頂我的最愛 + 路線／停靠站即時搜尋
+    // =====================================================
+    let allKmbStopsMap = null; // 快取全港九巴站名對照表
+    let searchedRouteGroups = []; // 暫存目前搜尋路線的各方向停靠站
+
+    async function ensureKmbStopsMap() {
+      if (allKmbStopsMap) return allKmbStopsMap;
+      const res = await fetch("https://data.etabus.gov.hk/v1/transport/kmb/stop");
+      const json = await res.json();
+      allKmbStopsMap = {};
+      (json.data || []).forEach(s => {
+        allKmbStopsMap[s.stop] = s.name_tc;
+      });
+      return allKmbStopsMap;
+    }
+
+    // 渲染置頂「我的最愛巴士」並抓取實時 ETA
+    async function renderFavBuses() {
+      const listEl = document.getElementById("favBusList");
+      document.getElementById("favBusCount").textContent = `${favBuses.length} 個`;
+
+      if (favBuses.length === 0) {
+        listEl.innerHTML = `<div class="empty-hint">暫未收藏任何巴士站，請在下方搜尋路線並加入我的最愛。</div>`;
+        updateTimestamp();
+        return;
+      }
+
+      listEl.innerHTML = favBuses.map(b => `
+        <div class="card fav-card" id="fav-bus-${b.id}">
+          <div class="bus-top">
+            <div>
+              <span class="route-tag">${b.route}</span>
+              <span class="dest-title">往 ${b.dest}</span>
+              <div class="stop-sub">📍 ${b.stopName}</div>
+            </div>
+            <button class="btn-fav added" onclick="removeFavBus('${b.id}')">★ 移除</button>
+          </div>
+          <div class="eta-body" style="font-size:0.85rem; color:var(--sub);">載入實時到站中...</div>
+        </div>
+      `).join("");
+
+      await Promise.all(favBuses.map(async (b) => {
+        const cardEl = document.getElementById(`fav-bus-${b.id}`);
+        if (!cardEl) return;
+        const bodyEl = cardEl.querySelector(".eta-body");
+
+        try {
+          const url = `https://data.etabus.gov.hk/v1/transport/kmb/eta/${b.stopId}/${b.route}/${b.serviceType}`;
+          const res = await fetch(url);
+          const json = await res.json();
+          const validEtas = (json.data || []).filter(item => item.eta);
+
+          if (validEtas.length === 0) {
+            bodyEl.innerHTML = `<span class="rmk-tag">暫無未來 60 分鐘班次（或已過尾班車）</span>`;
+            return;
+          }
+
+          bodyEl.innerHTML = validEtas.slice(0, 3).map((e, idx) => {
+            const etaTime = new Date(e.eta);
+            const diffMin = Math.max(0, Math.round((etaTime - new Date()) / 60000));
+            const clock = etaTime.toTimeString().slice(0, 5);
+            const minLabel = diffMin === 0 ? "即將到達" : `${diffMin} 分鐘`;
+            const soonCls = diffMin <= 2 ? "soon" : "";
+            const rmk = e.rmk_tc ? `<span class="rmk-tag">${e.rmk_tc}</span>` : `<span style="font-size:0.78rem;color:#94a3b8;">第 ${idx + 1} 班</span>`;
+
+            return `
+              <div class="eta-row">
+                <div>
+                  <span class="eta-min ${soonCls}">${minLabel}</span>
+                  <span class="eta-clock">(${clock})</span>
+                </div>
+                <div>${rmk}</div>
+              </div>
+            `;
+          }).join("");
+        } catch (err) {
+          bodyEl.innerHTML = `<span style="color:#dc2626;font-size:0.82rem;">讀取失敗：${err.message}</span>`;
+        }
+      }));
+
+      updateTimestamp();
+    }
+
+    // 搜尋九巴路線及所有停靠站
+    async function searchBusRoute() {
+      const rawRoute = document.getElementById("routeInput").value.trim().toUpperCase();
+      const resultEl = document.getElementById("busSearchResult");
+      const filterWrap = document.getElementById("stopFilterWrap");
+
+      if (!rawRoute) {
+        alert("請先輸入巴士路線號碼，例如 74X");
+        return;
+      }
+
+      resultEl.innerHTML = `<div style="padding:10px 0;color:var(--sub);font-size:0.88rem;">正在向九巴開放數據查詢 ${rawRoute} 路線與站點...</div>`;
+      filterWrap.style.display = "none";
+      document.getElementById("stopKeywordInput").value = "";
+
+      try {
+        // 1. 取得全港站名對照表 + 該路線基本資料
+        const [stopsMap, routeRes, routeStopsRes] = await Promise.all([
+          ensureKmbStopsMap(),
+          fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/`),
+          fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/`)
+        ]);
+
+        const routeJson = await routeRes.json();
+        const routeStopsJson = await routeStopsRes.json();
+
+        // 過濾出符合輸入號碼的路線方向（通常包含 inbound / outbound）
+        const matchedRoutes = (routeJson.data || []).filter(r => r.route === rawRoute);
+
+        if (matchedRoutes.length === 0) {
+          resultEl.innerHTML = `<div style="padding:10px 0;color:#b91c1c;font-size:0.88rem;">找不到九巴路線「${rawRoute}」，請檢查號碼是否正確（注意：此查詢串接九巴/龍運開放數據）。</div>`;
+          return;
+        }
+
+        // 整理每個方向的停靠站列表
+        searchedRouteGroups = matchedRoutes.map(r => {
+          const dirCode = r.bound === "O" ? "outbound" : "inbound";
+          const stops = (routeStopsJson.data || [])
+            .filter(rs => rs.route === r.route && rs.bound === r.bound && rs.service_type === r.service_type)
+            .sort((a, b) => Number(a.seq) - Number(b.seq))
+            .map(rs => ({
+              id: `${rs.stop}_${r.route}_${r.service_type}`,
+              stopId: rs.stop,
+              seq: rs.seq,
+              stopName: stopsMap[rs.stop] || `站點 (${rs.stop})`,
+              route: r.route,
+              serviceType: r.service_type,
+              dest: r.dest_tc,
+              orig: r.orig_tc
+            }));
+
+          return {
+            route: r.route,
+            serviceType: r.service_type,
+            orig: r.orig_tc,
+            dest: r.dest_tc,
+            stops
+          };
+        });
+
+        filterWrap.style.display = "block";
+        renderBusSearchResults();
+
+      } catch (err) {
+        resultEl.innerHTML = `<div style="color:#b91c1c;font-size:0.88rem;">搜尋時發生錯誤：${err.message}</div>`;
+      }
+    }
+
+    function renderBusSearchResults() {
+      const resultEl = document.getElementById("busSearchResult");
+      const kw = document.getElementById("stopKeywordInput").value.trim();
+
+      let html = "";
+      searchedRouteGroups.forEach(group => {
+        const filteredStops = kw
+          ? group.stops.filter(s => s.stopName.includes(kw))
+          : group.stops;
+
+        if (filteredStops.length === 0) return;
+
+        const specialNote = group.serviceType !== "1" ? ` [特別班次 ${group.serviceType}]` : "";
+        html += `<div class="dir-group-title">方向：${group.orig} ➔ 往 ${group.dest}${specialNote}</div>`;
+
+        html += filteredStops.map(s => {
+          const isAdded = favBuses.some(f => f.id === s.id);
+          return `
+            <div class="stop-item">
+              <div>
+                <span class="stop-seq">#${s.seq}</span>
+                <strong>${s.stopName}</strong>
+              </div>
+              <button class="btn-fav ${isAdded ? "added" : ""}"
+                onclick='toggleFavBus(${JSON.stringify(s).replace(/'/g, "&apos;")})'>
+                ${isAdded ? "✓ 已在最愛" : "＋ 我的最愛"}
+              </button>
+            </div>
+          `;
+        }).join("");
+      });
+
+      resultEl.innerHTML = html || `<div style="padding:10px 0;color:var(--sub);font-size:0.88rem;">找不到符合「${kw}」的停靠站。</div>`;
+    }
+
+    function toggleFavBus(stopObj) {
+      const idx = favBuses.findIndex(f => f.id === stopObj.id);
+      if (idx >= 0) {
+        favBuses.splice(idx, 1);
+      } else {
+        favBuses.unshift(stopObj); // 新加入置於最頂
+      }
+      saveFavBuses();
+      renderFavBuses();
+      renderBusSearchResults();
+    }
+
+    function removeFavBus(id) {
+      favBuses = favBuses.filter(f => f.id !== id);
+      saveFavBuses();
+      renderFavBuses();
+      if (searchedRouteGroups.length > 0) renderBusSearchResults();
+    }
+
+    // =====================================================
+    // 4. 緩跑徑／運動場模組：按地區 Dropdown 搜尋 + 置頂最愛
+    // 資料來源參考康文署運動場公開資料結構（已整理全港主要場地）
+    // =====================================================
+    const STADIUM_DATA = [
+      { id: "tp_sports", district: "大埔區", name: "大埔運動場", address: "新界大埔頭路21號", hours: "每日 06:30 - 22:30", note: "逢星期三 08:00 - 13:00 草地及跑道保養（部分跑道可能暫停）" },
+      { id: "nd_sports", district: "北區", name: "北區運動場", address: "新界上水天平路26號", hours: "每日 06:30 - 22:30", note: "逢星期四 08:00 - 13:00 例行保養" },
+      { id: "fl_rec", district: "北區", name: "粉嶺遊樂場（緩跑徑）", address: "新界粉嶺新運路55號", hours: "每日 07:00 - 23:00", note: "設戶外緩跑徑，無大型賽事時全面開放" },
+      { id: "st_sports", district: "沙田區", name: "沙田運動場", address: "新界沙田源禾路18號", hours: "每日 06:30 - 22:30", note: "逢星期二 08:00 - 13:00 例行保養" },
+      { id: "mos_sports", district: "沙田區", name: "馬鞍山運動場", address: "新界馬鞍山恆康街1號", hours: "每日 06:30 - 22:30", note: "逢星期一 08:00 - 13:00 例行保養" },
+      { id: "tko_sports", district: "西貢區", name: "將軍澳運動場", address: "新界將軍澳寶康路109號", hours: "每日 06:30 - 22:30", note: "逢星期一 08:00 - 13:00 例行保養；大型賽事期間暫停開放" },
+      { id: "sk_tang", district: "西貢區", name: "西貢鄧肇堅運動場", address: "新界西貢福民路41號", hours: "每日 06:30 - 22:30", note: "逢星期二 08:00 - 13:00 例行保養" },
+      { id: "tw_shingmun", district: "荃灣區", name: "城門谷運動場", address: "新界荃灣城門道21號", hours: "每日 06:30 - 22:30", note: "逢星期三 08:00 - 13:00 例行保養" },
+      { id: "kw_sports", district: "葵青區", name: "葵涌運動場", address: "新界葵涌興盛路93號", hours: "每日 06:30 - 22:30", note: "逢星期四 08:00 - 13:00 例行保養" },
+      { id: "ty_sports", district: "葵青區", name: "青衣運動場", address: "新界青衣青敬路51號", hours: "每日 06:30 - 22:30", note: "逢星期五 08:00 - 13:00 例行保養" },
+      { id: "tm_sports", district: "屯門區", name: "屯門鄧肇堅運動場", address: "新界屯門青松觀路", hours: "每日 06:30 - 22:30", note: "逢星期一 08:00 - 13:00 例行保養" },
+      { id: "yl_sports", district: "元朗區", name: "元朗大球場", address: "新界元朗體育路6號", hours: "每日 06:30 - 22:30", note: "逢星期三 08:00 - 13:00 例行保養" },
+      { id: "tsw_sports", district: "元朗區", name: "
