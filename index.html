@@ -597,7 +597,6 @@
       </div>
     </div>
 
-    <!-- 我的最愛 JSON 匯出／匯入面板（同時涵蓋巴士與緩跑徑最愛） -->
     <div class="card" id="backupPanel" style="display:none;">
       <div style="font-size:0.86rem; font-weight:700; margin-bottom:6px;">
         💾 「我的最愛」JSON 備份與還原（巴士＋緩跑徑）
@@ -694,7 +693,6 @@
 
       const LCSD_SCHEDULE_URL = "https://www.lcsd.gov.hk/tc/facilities/facilitieslist/facilities.php?ftid=38";
 
-      // 後備場地資料（當未能讀取外部 stadiums.json 時自動使用）
       const FALLBACK_STADIUMS = [
         { id: "fl_sports", district: "北區", name: "粉嶺運動場（含緩跑徑）", address: "新界粉嶺新運路55號", hours: "每日 07:00 - 23:00", openMin: 420, closeMin: 1380, maintDay: null, maintStart: 0, maintEnd: 0, note: "大型賽事或包場期間請查閱當月開放時間表", scheduleUrl: LCSD_SCHEDULE_URL },
         { id: "tp_sports", district: "大埔區", name: "大埔運動場", address: "新界大埔頭路21號", hours: "每日 06:30 - 22:30", openMin: 390, closeMin: 1350, maintDay: 3, maintStart: 480, maintEnd: 780, note: "逢星期三 08:00 - 13:00 草地及跑道保養", scheduleUrl: LCSD_SCHEDULE_URL },
@@ -746,10 +744,9 @@
       let searchStopCandidateMap = {};
       let forecastLoaded = false;
 
-      // 載入獨立 stadiums.json
       async function loadStadiumJson() {
         try {
-          const res = await fetch("./stadiums.json", { cache: "no-store" });
+          const res = await fetch("./stadiums.json?t=" + Date.now(), { cache: "no-store" });
           if (!res.ok) throw new Error("HTTP " + res.status);
           const json = await res.json();
           if (Array.isArray(json) && json.length > 0) {
@@ -764,55 +761,55 @@
       }
 
       function formatCodeToStatus(code) {
-  if (code === "A") return { cls: "open", text: "A · 緩跑開放" };
-  if (code === "L") return { cls: "caution", text: "L · 開放外圍線道" };
-  if (code === "B") return { cls: "caution", text: "B · 團體預訂（跑道暫停開放）" };
-  if (code === "M") return { cls: "closed", text: "M · 場地關閉" };
-  return null;
-}
-
-function getCurrentStadiumStatus(s) {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  const dateKey = yyyy + "-" + mm + "-" + dd;
-  const mins = now.getHours() * 60 + now.getMinutes();
-
-  if (s.monthlySchedule && s.monthlySchedule[dateKey]) {
-    const entry = s.monthlySchedule[dateKey];
-    if (Array.isArray(entry.slots) && entry.slots.length > 0) {
-      const startMin = typeof s.slotStartMin === "number" ? s.slotStartMin : 390;
-      const stepMin = typeof s.slotStepMin === "number" ? s.slotStepMin : 30;
-      const idx = Math.floor((mins - startMin) / stepMin);
-      if (idx >= 0 && idx < entry.slots.length) {
-        const mapped = formatCodeToStatus(entry.slots[idx]);
-        if (mapped) return mapped;
+        if (code === "A") return { cls: "open", text: "A · 緩跑開放" };
+        if (code === "L") return { cls: "caution", text: "L · 開放外圍線道" };
+        if (code === "B") return { cls: "caution", text: "B · 團體預訂（跑道暫停開放）" };
+        if (code === "M") return { cls: "closed", text: "M · 場地關閉" };
+        return null;
       }
-      return { cls: "closed", text: "非編排時段內" };
-    }
-    if (entry.until) {
-      const parts = entry.until.split(":");
-      const cutoffMin = Number(parts[0]) * 60 + Number(parts[1] || 0);
-      const chosenCode = mins < cutoffMin ? entry.beforeCode : entry.afterCode;
-      const mapped = formatCodeToStatus(chosenCode);
-      if (mapped) return mapped;
-    }
-    if (entry.default) {
-      const mapped = formatCodeToStatus(entry.default);
-      if (mapped) return mapped;
-    }
-  }
 
-  const day = now.getDay();
-  if (mins < s.openMin || mins > s.closeMin) {
-    return { cls: "closed", text: "非一般開放時段" };
-  }
-  if (s.maintDay !== null && s.maintDay !== undefined && day === s.maintDay && mins >= s.maintStart && mins <= s.maintEnd) {
-    return { cls: "caution", text: "例行保養時段（留意跑道安排）" };
-  }
-  return { cls: "open", text: "一般開放時段內（以當月通告為準）" };
-}
+      function getCurrentStadiumStatus(s) {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, "0");
+        const dd = String(now.getDate()).padStart(2, "0");
+        const dateKey = yyyy + "-" + mm + "-" + dd;
+        const mins = now.getHours() * 60 + now.getMinutes();
+
+        if (s.monthlySchedule && s.monthlySchedule[dateKey]) {
+          const entry = s.monthlySchedule[dateKey];
+          if (Array.isArray(entry.slots) && entry.slots.length > 0) {
+            const startMin = typeof s.slotStartMin === "number" ? s.slotStartMin : 390;
+            const stepMin = typeof s.slotStepMin === "number" ? s.slotStepMin : 30;
+            const idx = Math.floor((mins - startMin) / stepMin);
+            if (idx >= 0 && idx < entry.slots.length) {
+              const mapped = formatCodeToStatus(entry.slots[idx]);
+              if (mapped) return mapped;
+            }
+            return { cls: "closed", text: "非編排時段內" };
+          }
+          if (entry.until) {
+            const parts = entry.until.split(":");
+            const cutoffMin = Number(parts[0]) * 60 + Number(parts[1] || 0);
+            const chosenCode = mins < cutoffMin ? entry.beforeCode : entry.afterCode;
+            const mapped = formatCodeToStatus(chosenCode);
+            if (mapped) return mapped;
+          }
+          if (entry.default) {
+            const mapped = formatCodeToStatus(entry.default);
+            if (mapped) return mapped;
+          }
+        }
+
+        const day = now.getDay();
+        if (mins < s.openMin || mins > s.closeMin) {
+          return { cls: "closed", text: "非一般開放時段" };
+        }
+        if (s.maintDay !== null && s.maintDay !== undefined && day === s.maintDay && mins >= s.maintStart && mins <= s.maintEnd) {
+          return { cls: "caution", text: "例行保養時段（留意跑道安排）" };
+        }
+        return { cls: "open", text: "一般開放時段內（以當月通告為準）" };
+      }
 
       function updateTimestamp() {
         const now = new Date();
@@ -964,7 +961,7 @@ function getCurrentStadiumStatus(s) {
         if (currentTab === "bus") {
           await renderFavBuses();
         } else if (currentTab === "run") {
-          renderFavStadiums();
+          await loadStadiumJson();
           updateTimestamp();
         } else if (currentTab === "forecast") {
           await fetchSevenDayForecast();
@@ -1388,7 +1385,6 @@ function getCurrentStadiumStatus(s) {
         bindStadiumButtons(resultEl);
       }
 
-      // Export / Import JSON 功能
       function setBackupMsg(text, isErr) {
         const el = document.getElementById("backupMsg");
         if (!el) return;
@@ -1461,7 +1457,6 @@ function getCurrentStadiumStatus(s) {
         }
       }
 
-      // 事件綁定
       document.getElementById("tabBtnBus").addEventListener("click", function () { switchTab("bus"); });
       document.getElementById("tabBtnRun").addEventListener("click", function () { switchTab("run"); });
       document.getElementById("tabBtnForecast").addEventListener("click", function () { switchTab("forecast"); });
@@ -1491,7 +1486,6 @@ function getCurrentStadiumStatus(s) {
       document.getElementById("districtSelect").addEventListener("change", filterStadiums);
       document.getElementById("stadiumKeyword").addEventListener("input", filterStadiums);
 
-      // 初始化
       rebuildDistrictDropdown();
       fetchHkoWeather();
       renderFavBuses();
